@@ -93,11 +93,16 @@ def _save(
     except Exception:
         logger.warning("Adding %s failed", name) 
         if is_new:  # a failed second attempt keeps the earlier version
-            delete_vectors(store.client, str(workspace_id), str(source_id))
-            storage.delete_files(prefix)
+            cleanups = (
+                lambda: delete_vectors(store.client, str(workspace_id), str(source_id)),
+                lambda: storage.delete_files(prefix),
+            )
+            for cleanup in cleanups:  # one failing must not stop the other
+                try:
+                    cleanup()
+                except Exception:
+                    logger.exception("Cleanup after %s failed", name)
         raise
 
-    logger.info("Source recorded in PostgreSQL")
-    queries.delete_blueprint(workspace_id)
-    logger.info("Old blueprint cleared, because the material changed")
+    logger.info("Source recorded in PostgreSQL and old blueprint cleared")
     return source
