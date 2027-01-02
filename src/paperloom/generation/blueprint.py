@@ -4,7 +4,11 @@ from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, ConfigDict
 
 from paperloom.core.llm import get_structured_model
-from paperloom.generation.material import format_material, limit_chunks
+from paperloom.generation.material import (
+    InvalidArtifactError,
+    format_material,
+    limit_chunks,
+)
 
 
 
@@ -46,4 +50,7 @@ BLUEPRINT_PROMPT = ChatPromptTemplate.from_messages(
 def generate_blueprint(chunks: list[Document]) -> LearningBlueprint:
     """Ask the model to outline the material."""
     chain = BLUEPRINT_PROMPT | get_structured_model(LearningBlueprint)
-    return chain.invoke({"material": format_material(limit_chunks(chunks))})
+    blueprint = chain.invoke({"material": format_material(limit_chunks(chunks))})
+    if not blueprint.topics:
+        raise InvalidArtifactError("The outline had no topics.")
+    return blueprint

@@ -20,6 +20,7 @@ def get_embeddings() -> OpenAIEmbeddings:
         api_key=settings.openrouter_api_key,
         base_url="https://openrouter.ai/api/v1",
         check_embedding_ctx_length=False,
+        timeout=60,
     )
 
 
@@ -27,16 +28,16 @@ def get_vector_store(
     client: QdrantClient | None = None, embeddings: Embeddings | None = None
 ) -> QdrantVectorStore:
     """Connect to Qdrant and create the collection the first time."""
-    client = client or QdrantClient(
-        url=settings.qdrant_url, api_key=settings.qdrant_api_key or None
-    )
     embeddings = embeddings or get_embeddings()
+    client = client or QdrantClient(
+        url=settings.qdrant_url, api_key=settings.qdrant_api_key or None, timeout=30
+    )
     name = _collection_name(embeddings)
 
     try:
         exists = client.collection_exists(name)
     except Exception as error:
-        raise RuntimeError(
+        raise ConnectionError(
             f"Cannot reach Qdrant at {settings.qdrant_url}. "
             "Start it with: docker compose up -d"
         ) from error
@@ -44,12 +45,22 @@ def get_vector_store(
     if not exists:
         # Ask the model for one vector to learn how long its vectors are.
         size = len(embeddings.embed_query("vector size check"))
-        client.create_collection(
-            name,
-            vectors_config=models.VectorParams(size=size, distance=models.Distance.COSINE),
-        )
+        try:
+            client.create_collection(
+                name,
+                vectors_config=models.VectorParams(size=size, distance=models.Distance.COSINE),
+            )
+        except Exception:
+            if not client.collection_exists(name):  # else another request made it
+                raise
 
-    return QdrantVectorStore(client=client, collection_name=name, embedding=embeddings)
+    # The name fixes the model and so the size: skip the paid check on every request.
+    return QdrantVectorStore(
+        client=client,
+        collection_name=name,
+        embedding=embeddings,
+        validate_collection_config=False,
+    )
 
 
 

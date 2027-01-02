@@ -26,11 +26,12 @@ def load_history(workspace_id: str) -> list[tuple[str, str]]:
     """Earlier messages, oldest first, as (role, text) for a LangChain prompt."""
     try:
         items = get_redis().lrange(_key(workspace_id), 0, -1)
-    except redis.RedisError as error:
-        logger.warning("Redis is not available: %s", error)
+        history = [tuple(json.loads(item)) for item in items]
+    except (redis.RedisError, ValueError, TypeError) as error:
+        logger.warning("Redis memory is not usable: %s", error)
         return []
-    logger.info("Loaded %d earlier messages from Redis", len(items))
-    return [tuple(json.loads(item)) for item in items]
+    logger.info("Loaded %d earlier messages from Redis", len(history))
+    return history
 
 
 def remember(workspace_id: str, question: str, answer: str) -> None:
@@ -41,7 +42,7 @@ def remember(workspace_id: str, question: str, answer: str) -> None:
             pipe.ltrim(key, -2 * settings.chat_memory_turns, -1)  # keep the newest
             pipe.expire(key, settings.chat_memory_minutes * 60)
             pipe.execute()
-    except redis.RedisError as error:
+    except (redis.RedisError, ValueError) as error:
         logger.warning("Redis is not available, so not remembered: %s", error)
         return
     logger.info("Exchange remembered in Redis")

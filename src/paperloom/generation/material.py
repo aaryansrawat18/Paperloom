@@ -5,6 +5,11 @@ from langchain_core.documents import Document
 
 MAX_MATERIAL_CHARS = 100_000
 
+
+class InvalidArtifactError(ValueError):
+    """The model's output failed our checks."""
+
+
 def format_material(chunks: list[Document]) -> str:
     """Label every chunk with its source ID, so the model can refer to it."""
     blocks = []
@@ -23,7 +28,7 @@ def limit_chunks(
     total = 0
     for chunk in chunks:
         total += len(chunk.page_content)
-    step = math.ceil(total / max_chars)
+    step = max(1, math.ceil(total / max_chars))
     return chunks[::step]
 
 

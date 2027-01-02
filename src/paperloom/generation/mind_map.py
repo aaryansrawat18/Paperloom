@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict
 
 from paperloom.core.llm import get_structured_model
 from paperloom.generation.blueprint import LearningBlueprint
+from paperloom.generation.material import InvalidArtifactError
 
 
 class MindMap(BaseModel):
@@ -31,4 +32,7 @@ MIND_MAP_PROMPT = ChatPromptTemplate.from_messages(
 def generate_mind_map(blueprint: LearningBlueprint) -> MindMap:
     """Ask the model to draw the blueprint."""
     chain = MIND_MAP_PROMPT | get_structured_model(MindMap)
-    return chain.invoke({"blueprint": blueprint.model_dump_json()})
+    mind_map = chain.invoke({"blueprint": blueprint.model_dump_json()})
+    if not mind_map.mermaid.strip():
+        raise InvalidArtifactError("The mind map was empty.")
+    return mind_map

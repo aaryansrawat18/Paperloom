@@ -4,10 +4,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import psycopg
+from boto3.exceptions import Boto3Error
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from langchain_core.exceptions import OutputParserException
+from qdrant_client.http.exceptions import ApiException as QdrantError
+from tavily import errors as tavily_errors
 
 from paperloom.api.routes import workspaces, sources, chat, generate, quizzes, mind_maps
 from paperloom.db.connection import create_tables
@@ -79,9 +82,21 @@ def bad_input(request: Request, error: ValueError) -> JSONResponse:
 @app.exception_handler(psycopg.OperationalError)
 @app.exception_handler(BotoCoreError)
 @app.exception_handler(ClientError)
+@app.exception_handler(Boto3Error)
+@app.exception_handler(QdrantError)
+@app.exception_handler(ConnectionError)
 def storage_down(request: Request, error: Exception) -> JSONResponse:
     logger.error("Database or storage error: %s", error)
     return error_response(503, "The database or file storage is not available.")
+
+
+@app.exception_handler(tavily_errors.UsageLimitExceededError)
+@app.exception_handler(tavily_errors.ForbiddenError)
+@app.exception_handler(tavily_errors.InvalidAPIKeyError)
+@app.exception_handler(tavily_errors.TimeoutError)
+def web_down(request: Request, error: Exception) -> JSONResponse:
+    logger.error("Web extraction error: %s", error)
+    return error_response(503, "Web links are not available right now. Try again later.")
 
 
 @app.exception_handler(Exception)

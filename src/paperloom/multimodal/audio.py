@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from langchain_core.prompts import ChatPromptTemplate
+from openai import BadRequestError
 
 from paperloom.core.config import settings
 from paperloom.core.llm import (
@@ -40,16 +41,20 @@ def read_audio(path: str | Path) -> ExtractedContent:
     model = require_model(settings.openrouter_audio_model, "OPENROUTER_AUDIO_MODEL")
 
     # "verbose_json" asks for timestamps. Some models reject it.
-    response = get_openrouter_client().audio.transcriptions.create(
-        model=model,
-        file=path,
-        response_format="verbose_json",
-        timestamp_granularities=["segment"],
-    )
+    transcriptions = get_openrouter_client().audio.transcriptions
+    try:
+        response = transcriptions.create(
+            model=model,
+            file=path,
+            response_format="verbose_json",
+            timestamp_granularities=["segment"],
+        )
+    except BadRequestError:
+        response = transcriptions.create(model=model, file=path, response_format="json")
 
     text = (response.text or "").strip()
     if not text:
-        raise RuntimeError("The transcription came back empty. Does the file have speech?")
+        raise ValueError("The transcription came back empty. Does the file have speech?")
 
     segments = getattr(response, "segments", None) or []
     if segments:  # no timestamps: keep the plain text, do not invent any

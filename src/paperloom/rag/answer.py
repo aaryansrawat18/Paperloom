@@ -2,6 +2,7 @@
 import logging
 
 from langchain_core.documents import Document
+from langchain_core.exceptions import OutputParserException
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_qdrant import QdrantVectorStore
 from pydantic import BaseModel, ConfigDict, Field
@@ -106,8 +107,11 @@ def answer_question(
 ) -> RAGAnswer:
     """Answer a question from one workspace's material."""
     history = history or []  # Class 4: new: rewrite before searching
-    if history:
-        question = rewrite_question(question, history, config)
+    if history and question.strip():
+        try:
+            question = rewrite_question(question, history, config)
+        except OutputParserException as error:
+            logger.warning("Could not rewrite the follow-up: %s", error)
     chunks = retrieve(question, workspace_id, k=k, store=store)
     if not chunks:  # nothing indexed: do not ask the model to guess
         logger.info("No chunks, so the model is not called")

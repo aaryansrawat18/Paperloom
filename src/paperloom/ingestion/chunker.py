@@ -39,7 +39,8 @@ def chunk_content(
             metadata["start_time"] = int(times[0][0])
             metadata["end_time"] = int(times[-1][1])
         text = TIMES.sub("", piece.page_content).strip()  # keep only the speech
-        chunks.append(Document(id=chunk_id, page_content=text, metadata=metadata))
+        if text:
+            chunks.append(Document(id=chunk_id, page_content=text, metadata=metadata))
     return chunks
 
 # 1 chunk: 

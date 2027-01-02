@@ -45,8 +45,13 @@ def save_source(
     source_type: str,
     storage_key: str,
 ) -> dict:
-    """Add a source, or refresh it when the same file is uploaded again."""
+    """Add or refresh a source, and drop the outline it makes out of date."""
     with get_connection() as connection:
+        connection.execute(
+            "DELETE FROM artifacts "
+            "WHERE workspace_id = %s AND artifact_type = 'learning_blueprint'",
+            (workspace_id,),
+        )
         return connection.execute(
             "INSERT INTO sources "
             "(id, workspace_id, filename, source_type, storage_key) "
@@ -99,7 +104,7 @@ def list_messages(workspace_id: UUID) -> list[dict]:
     with get_connection() as connection:
         return connection.execute(
             "SELECT id, role, content, sources, created_at FROM chat_messages "
-            "WHERE workspace_id = %s ORDER BY created_at",
+            "WHERE workspace_id = %s ORDER BY created_at, role DESC",
             (workspace_id,),
         ).fetchall()
 
@@ -146,13 +151,3 @@ def find_artifact(workspace_id: UUID, artifact_type: str) -> dict | None:
             "WHERE workspace_id = %s AND artifact_type = %s",
             (workspace_id, artifact_type),
         ).fetchone()
-
-
-def delete_blueprint(workspace_id: UUID) -> None:
-    """The material changed, so the outline of it is out of date."""
-    with get_connection() as connection:
-        connection.execute(
-            "DELETE FROM artifacts "
-            "WHERE workspace_id = %s AND artifact_type = 'learning_blueprint'",
-            (workspace_id,),
-        )

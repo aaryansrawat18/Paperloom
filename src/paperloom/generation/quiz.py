@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from paperloom.core.llm import get_structured_model
 from paperloom.generation.blueprint import LearningBlueprint
 from paperloom.generation.material import (
+    InvalidArtifactError,
     cites_real_sources,
     format_material,
     get_source_ids,
@@ -14,10 +15,6 @@ from paperloom.generation.material import (
 )
 
 OPTIONS_PER_QUESTION = 4
-
-class InvalidArtifactError(ValueError):
-    """The model's output failed our checks."""
-
 
 class QuizQuestion(BaseModel):
     # Strict JSON schemas require that no extra fields are allowed.
@@ -92,4 +89,7 @@ def generate_quiz(
     except OutputParserException as error:
         raise InvalidArtifactError(f"The quiz was not valid: {error}") from error
 
+    if not quiz.questions:
+        raise InvalidArtifactError("The quiz had no questions.")
+    quiz.questions = quiz.questions[:question_count]
     return quiz

@@ -372,7 +372,7 @@ Honest constraints of this version, useful if you are reviewing the code:
 - URL ingest is off until `TAVILY_API_KEY` is set.
 - Long documents can fail if the vision model hits its output length limit; split them first.
 - Progress (XP, streaks, quiz scores) is local to the browser and is not on the server.
-- There is no automated test suite in this repository yet.
+- The automated tests cover backend failure handling only.
 
 ---
 
@@ -382,6 +382,7 @@ Honest constraints of this version, useful if you are reviewing the code:
 - After changing material, the saved blueprint is deleted so the next generate rebuilds the outline.
 - Mermaid loads only when a mind map is opened, to keep the rest of the UI lighter.
 - Frontend TypeScript build: `cd frontend && npm run build`.
+- Backend tests, which need no services or API key: `uv run python -m unittest discover tests`.
 
 ---
 

@@ -47,8 +47,13 @@ def index_content(
 ) -> int:
     """Chunk and embed text that has been read, from a file or a web page."""
     logger.info("Read %d characters of %s", len(content.content), content.source_type)
+    # PostgreSQL rejects NUL characters in cited text.
+    content.content = content.content.replace("\x00", "")
     content.metadata.update(source_id=source_id, workspace_id=workspace_id)
     chunks = chunk_content(content)
+    if not chunks:  # replacing with nothing would erase the earlier version
+        name = content.metadata.get("filename", content.title)
+        raise ValueError(f"No readable text was found in {name}.")
     logger.info("Split into %d chunks; embedding them into Qdrant", len(chunks))
     replace_source(store, chunks, workspace_id, source_id)
     return len(chunks) 

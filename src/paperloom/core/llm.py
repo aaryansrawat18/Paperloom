@@ -19,6 +19,7 @@ def get_chat_model(model: str, **options) -> ChatOpenRouter:
 
     `options` are passed to ChatOpenRouter, such as `plugins`.
     """
+    options.setdefault("timeout", 300_000)  # milliseconds; long documents are slow
     return ChatOpenRouter(model=model, api_key=settings.openrouter_api_key, **options)
 
 def get_openrouter_client() -> OpenAI:
@@ -26,6 +27,7 @@ def get_openrouter_client() -> OpenAI:
     return OpenAI(
         base_url="https://openrouter.ai/api/v1",
         api_key=settings.openrouter_api_key,
+        timeout=300,
     )
 
 def require_model(model: str | None, variable: str) -> str:

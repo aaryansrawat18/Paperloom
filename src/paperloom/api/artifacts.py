@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from langchain_core.documents import Document
 from langchain_qdrant import QdrantVectorStore
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from paperloom.db import queries
 from paperloom.generation.blueprint import LearningBlueprint, generate_blueprint
@@ -25,7 +25,11 @@ def find_blueprint(workspace_id: UUID) -> LearningBlueprint | None:
     saved = queries.find_artifact(workspace_id, "learning_blueprint")
     if saved is None:
         return None
-    return LearningBlueprint.model_validate(saved["content"])
+    try:
+        return LearningBlueprint.model_validate(saved["content"])
+    except ValidationError:  # saved in an older shape: the next generate rebuilds it
+        logger.warning("Ignoring an unreadable blueprint")
+        return None
 
 
 def load_material(
